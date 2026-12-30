@@ -64,6 +64,21 @@ h1{font-size:22px;font-weight:700;letter-spacing:-.01em}
 .spec{margin:2px 0 0;color:var(--muted);font-size:13px}
 .spec b{color:var(--ink);font-weight:500}
 
+.top-right{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+@media (max-width:900px){.top-right{flex:1 1 100%;flex-direction:row-reverse;justify-content:space-between}}
+.guide{width:min(560px,calc(100vw - 32px));max-height:calc(100dvh - 32px);padding:0;border:1px solid var(--line);border-radius:10px;background:var(--panel);color:var(--ink)}
+.guide[open]{display:flex;flex-direction:column}
+.guide:modal{overscroll-behavior:contain}
+.guide::backdrop{background:rgba(10,14,18,.6);overflow:hidden;overscroll-behavior:contain}
+.guide-body{overflow-y:auto;min-height:0;padding:20px 22px 8px;font-size:15px}
+.guide h1{font-size:20px;outline:none}
+.guide h2{margin:16px 0 2px}
+.guide p{margin:0}
+.guide .warn{margin-top:8px;font-size:14px}
+.guide .same{margin:16px 0 8px;color:var(--muted);font-size:14px}
+.guide form{padding:12px 22px 16px;border-top:1px solid var(--line)}
+.guide form button{width:100%;min-height:44px;font-size:15px}
+
 .app{max-width:1400px;margin:0 auto;display:grid;grid-template-columns:minmax(300px,400px) minmax(0,1fr);gap:18px;align-items:start}
 @media (max-width:900px){.app{grid-template-columns:minmax(0,1fr)}}
 .panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px;min-width:0}
@@ -231,8 +246,28 @@ button.chip[aria-pressed="true"]{border-color:var(--ink);font-weight:700}
       <p class="spec"><b>1100×1100</b> 파레트 · 바닥 <b>2×2</b> · 권장 <b>5층</b>(20박스) · 최대 <b>7층</b>(28박스)</p>
     </div>
   </div>
-  <nav class="kind" aria-label="품목 구분"><a href="./" aria-current="page">계육</a><a href="egg.html">계란</a></nav>
+  <div class="top-right">
+    <button id="guideBtn" aria-haspopup="dialog">업데이트 내용 보기</button>
+    <nav class="kind" aria-label="품목 구분"><a href="./" aria-current="page">계육</a><a href="egg.html">계란</a></nav>
+  </div>
 </header>
+
+<dialog class="guide" id="guide" aria-labelledby="guideTitle">
+  <div class="guide-body">
+    <h1 id="guideTitle" tabindex="-1" autofocus>적재 플래너 사용법이 바뀌었습니다</h1>
+    <h2>1. 출고 품목은 [불러오기]로 넣으세요</h2>
+    <p>왼쪽 위 [불러오기]를 누르고 출고일을 고르면, 구글시트 ‘체크리스트’ 탭의 품명과 박스 수가 자동으로 채워집니다. 지금 목록은 고른 날짜의 품목으로 바뀝니다.</p>
+    <h2>2. 마지막 버튼의 이름과 위치가 바뀌었습니다</h2>
+    <p>‘전체 지시서 이미지 복사’가 <b>[이미지 복사 + 시트 등록]</b>으로 바뀌어 화면 오른쪽 위에 있습니다. (폰은 맨 아래)</p>
+    <p class="warn">누르면 구글시트의 기존 지시서와 쿠팡 적재리스트가 <strong>새 내용으로 바뀝니다.</strong> 출고일과 박스 수를 확인한 뒤 눌러주세요.</p>
+    <h2>3. 직접 옮긴 배치는 수량을 바꾸면 사라집니다</h2>
+    <p>직접 배치를 한 뒤 수량을 바꾸거나 품목을 지우면 먼저 확인 창이 뜹니다. 배치를 유지하려면 [취소]를 누르세요.</p>
+    <h2>4. 3D 확대는 Ctrl + 마우스 휠입니다</h2>
+    <p>그냥 휠을 굴리면 페이지가 움직입니다. 3D 화면의 [+] [−] 버튼으로도 확대할 수 있습니다.</p>
+    <p class="same">적재 계산 방식과 지시서 모양은 예전과 같습니다.</p>
+  </div>
+  <form method="dialog"><button class="primary">확인했습니다</button></form>
+</dialog>
 
 <main class="app">
   <section class="panel input" aria-labelledby="listTitle">
@@ -1218,6 +1253,14 @@ $('#play').addEventListener('click',()=>{
   let v=0;setLayer(v);$('#play').textContent='정지';
   playT=setInterval(()=>{v++;if(v>nBoxes){stopPlay();return}setLayer(v)},380);
 });
+
+/* ---------- 업데이트 안내: [확인했습니다]를 누를 때까지 접속할 때마다 표시 ---------- */
+const GUIDE_VER='2026-12-30'; // 안내 내용을 바꾸면 날짜도 바꿔야 모든 PC에 다시 뜸
+const guide=$('#guide');
+$('#guideBtn').addEventListener('click',()=>guide.showModal());
+guide.addEventListener('submit',()=>{try{localStorage.setItem(KEY+'-guide',GUIDE_VER)}catch(e){}});
+let guideSeen='';try{guideSeen=localStorage.getItem(KEY+'-guide')}catch(e){}
+if(guideSeen!==GUIDE_VER)guide.showModal();
 
 /* ---------- 시작 ---------- */
 const mq=window.matchMedia('(prefers-color-scheme: dark)');
