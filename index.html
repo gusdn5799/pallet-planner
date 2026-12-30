@@ -103,7 +103,7 @@ h2{font-size:15px;font-weight:700}
 .warn strong{color:var(--warn)}
 
 .viewer{padding:0;overflow:hidden}
-.tabs{display:flex;gap:4px;padding:10px 10px 0;overflow-x:auto;border-bottom:1px solid var(--line)}
+.tabs{display:flex;gap:4px;padding:10px 10px 0;overflow-x:auto;overflow-y:hidden;border-bottom:1px solid var(--line)}
 .tab{border:1px solid transparent;border-bottom:none;border-radius:6px 6px 0 0;background:transparent;padding:8px 14px;white-space:nowrap;color:var(--muted)}
 .tab[aria-selected="true"]{background:var(--scene);border-color:var(--line);color:var(--ink);font-weight:700;margin-bottom:-1px}
 .tab .mono{font-size:12px;margin-left:4px;font-weight:500}
@@ -129,6 +129,20 @@ button.chip{cursor:pointer}
 button.chip[aria-pressed="true"]{border-color:var(--ink);font-weight:700}
 .legend .clear{border-radius:999px;font-size:12px;padding:3px 10px}
 
+/* 맨 위에 고정되는 줄: 배치 방식 + 최종 버튼. 900px 이하에서는 최종 버튼만 화면 아래에 고정 */
+.actbar{position:sticky;top:0;z-index:5;display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:space-between;gap:8px 16px;background:var(--bg);padding:8px 0;margin:-8px 0 -6px}
+.final{display:flex;flex-direction:column;align-items:flex-end;gap:4px;min-width:0}
+.final .note,.final .copy-msg{margin:0;font-size:13px;color:var(--muted);text-align:right}
+.final .gs-links{margin:0;justify-content:flex-end}
+@media (max-width:900px){
+  .actbar{position:static}
+  .final{position:fixed;left:0;right:0;bottom:0;z-index:6;align-items:stretch;background:var(--panel);border-top:1px solid var(--line);
+    padding:10px max(16px,env(safe-area-inset-right,0px)) max(10px,env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px))}
+  .final button{min-height:44px}
+  .final .note,.final .copy-msg{text-align:center}
+  .final .gs-links{justify-content:center}
+  body{padding-bottom:130px}
+}
 .modebar{display:inline-flex;align-self:flex-start;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:3px;gap:3px}
 .mode{border:none;background:transparent;padding:7px 18px;font-weight:500;color:var(--muted)}
 .mode[aria-selected="true"]{background:var(--ink);color:var(--panel);font-weight:700}
@@ -172,7 +186,7 @@ button.chip[aria-pressed="true"]{border-color:var(--ink);font-weight:700}
 .shot-img img{display:block;max-width:100%;height:auto}
 .shot-foot{display:flex;justify-content:flex-end}
 .bx.e{background:transparent;border:1px dashed var(--line)}
-.tlabel{text-align:center;font-family:var(--f-mono);font-size:12px;color:var(--muted);margin-top:4px}
+.tlabel{text-align:center;font-size:15px;font-weight:500;color:var(--ink);margin-top:4px}
 .base{grid-column:1/-1;height:7px;border-radius:2px;background:#c39a66;margin-top:2px}
 .pitems{display:flex;flex-wrap:wrap;gap:4px;margin-top:10px}
 .pitems .chip{padding-right:8px}
@@ -211,7 +225,6 @@ button.chip[aria-pressed="true"]{border-color:var(--ink);font-weight:700}
     <div class="rows" id="rows"></div>
     <div class="row-actions">
       <button id="addRow" class="primary">+ 품목 추가</button>
-      <button id="loadSample" class="ghost">예시 불러오기</button>
       <button id="clearAll" class="ghost">전체 지우기</button>
     </div>
     <details class="paste">
@@ -236,9 +249,17 @@ button.chip[aria-pressed="true"]{border-color:var(--ink);font-weight:700}
   </section>
 
   <section class="out">
-    <div class="modebar" role="tablist" aria-label="배치 방식">
-      <button id="modeAuto" class="mode" role="tab" aria-selected="true">자동 배치</button>
-      <button id="modeManual" class="mode" role="tab" aria-selected="false">직접 배치</button>
+    <div class="actbar">
+      <div class="modebar" role="tablist" aria-label="배치 방식">
+        <button id="modeAuto" class="mode" role="tab" aria-selected="true">자동 배치</button>
+        <button id="modeManual" class="mode" role="tab" aria-selected="false">직접 배치</button>
+      </div>
+      <div class="final">
+        <button id="copyBtn" class="primary" aria-describedby="copyNote">이미지 복사 + 시트 등록</button>
+        <p class="note" id="copyNote">구글시트의 기존 지시서와 적재리스트가 새 내용으로 바뀝니다.</p>
+        <p class="copy-msg" id="copyMsg" role="status"></p>
+        <div class="gs-links" id="gsLinks" hidden></div>
+      </div>
     </div>
     <div class="panel manual" id="manualPanel" hidden>
       <div class="panel-h"><h2>직접 배치</h2><span class="cursor" id="swapCount"></span></div>
@@ -264,8 +285,10 @@ button.chip[aria-pressed="true"]{border-color:var(--ink);font-weight:700}
           <button data-view="top" aria-pressed="false">위</button>
           <button id="swapBtn" aria-pressed="false" hidden>이동·교체</button>
           <button id="spin" aria-pressed="false">자동 회전</button>
+          <button id="zoomIn" aria-label="3D 확대">+</button>
+          <button id="zoomOut" aria-label="3D 축소">−</button>
         </div>
-        <div class="hint" id="hint">드래그: 회전 · 휠/핀치: 확대 · 우클릭/두 손가락: 이동</div>
+        <div class="hint" id="hint">드래그: 회전 · Ctrl+휠/핀치: 확대 · 우클릭/두 손가락: 이동</div>
         <div class="dragtip" id="dragTip" hidden></div>
       </div>
       <div class="layer-bar">
@@ -280,13 +303,8 @@ button.chip[aria-pressed="true"]{border-color:var(--ink);font-weight:700}
     <div class="panel">
       <div class="panel-h">
         <h2>적재 지시서</h2>
-        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
-          <span class="copy-msg" id="copyMsg"></span>
-          <button id="copyBtn" class="primary">전체 지시서 이미지 복사</button>
-        </div>
       </div>
-      <p class="sheet-note">파레트마다 앞면·뒷면에서 본 모습입니다. 아래부터 위로 쌓고, 흰 줄은 간지 위치입니다. “전체 지시서 이미지 복사”는 전체 파레트를 한 장의 이미지로 클립보드에 복사하고, 시트 연동이 설정돼 있으면 구글시트 ‘파랫트 적재’ 시트에 A4 가로(파레트 4장씩)로 등록합니다.</p>
-      <div class="gs-links" id="gsLinks" hidden></div>
+      <p class="sheet-note">파레트마다 앞면·뒷면에서 본 모습입니다. 아래부터 위로 쌓고, 흰 줄은 간지 위치입니다. “이미지 복사 + 시트 등록”은 전체 파레트를 한 장의 이미지로 클립보드에 복사하고, 시트 연동이 설정돼 있으면 구글시트 ‘파랫트 적재’ 시트에 A4 가로(파레트 4장씩)로 등록합니다.</p>
       <details class="gs" id="gsBox">
         <summary>구글시트 연동 <span id="gsState" class="copy-msg"></span></summary>
         <p class="sheet-note" style="margin:8px 0">기본 주소가 코드에 들어 있어 따로 설정할 필요가 없습니다. 다른 시트로 보내야 할 때만 이 PC용 주소를 입력하세요.</p>
@@ -316,11 +334,12 @@ const CAP=20, MAXH=5, MAXL=7, CAPMAX=28, KEY='olkye-pallet-planner-v1';
 const POSNAME=['앞·좌','앞·우','뒤·우','뒤·좌'];
 const GEO=[[-0.5,0.5],[0.5,0.5],[0.5,-0.5],[-0.5,-0.5]];
 const POSNUM=['①','②','③','④'];
-const SAMPLE=[["유기농 통닭 1kg",22],["무항생제 유정란 10구",13],["유기농 계란 15구",8],["유기농 닭가슴살 500g",6],["유기농 닭다리살 500g",4],["유기농 닭볶음탕용",3]];
+// 예전 버전이 자동으로 저장해 둔 예시 목록. 실제 시트에 올라가지 않도록 빈 목록으로 취급
+const OLD_SAMPLE=[["유기농 통닭 1kg",22],["무항생제 유정란 10구",13],["유기농 계란 15구",8],["유기농 닭가슴살 500g",6],["유기농 닭다리살 500g",4],["유기농 닭볶음탕용",3]];
 
 let items=load(), result=null, active='all', mode=loadMode(), plan=loadPlan(), hist=[], sel=null, swapOn=false, drag=null, lastViewKey='', focus=null, layer=Infinity, nBoxes=0, view='iso', timer=null, playT=null;
 
-function load(){try{const v=JSON.parse(localStorage.getItem(KEY));if(Array.isArray(v)&&v.length)return v.slice(0,26)}catch(e){}return SAMPLE.map(([name,qty])=>({name,qty}))}
+function load(){try{const v=JSON.parse(localStorage.getItem(KEY));if(Array.isArray(v)&&JSON.stringify(v)!==JSON.stringify(OLD_SAMPLE.map(([name,qty])=>({name,qty}))))return v.slice(0,26)}catch(e){}return[]}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(items));localStorage.setItem(KEY+'-plan',JSON.stringify(plan));localStorage.setItem(KEY+'-mode',mode)}catch(e){}}
 function loadPlan(){try{const v=JSON.parse(localStorage.getItem(KEY+'-plan'));if(v&&Array.isArray(v.p))return v}catch(e){}return null}
 function loadMode(){try{return localStorage.getItem(KEY+'-mode')==='manual'?'manual':'auto'}catch(e){return'auto'}}
@@ -502,9 +521,16 @@ let autoCache={sig:'',r:null};
 function sig(){return JSON.stringify(items.map(i=>[(i.name||'').trim(),Math.max(0,Math.floor(+i.qty||0))]))}
 function autoResult(){const sg=sig();if(autoCache.sig!==sg)autoCache={sig:sg,r:compute(items)};return autoCache.r}
 function planFrom(r){return{sig:sig(),p:r.pallets.map(p=>p.cols.map(c=>{const a=[];c.stack.forEach(x=>{for(let k=0;k<x.qty;k++)a.push(x.code)});return a}))}}
+// 배치는 품목 순서와 수량만으로 정해짐 → 품목명만 바뀌면 직접 고친 배치를 그대로 씀
+function qtyKey(s){return JSON.parse(s).map((x,i)=>x[1]?i+':'+x[1]:'').filter(Boolean).join()}
+function planValid(){return!!plan&&qtyKey(plan.sig)===qtyKey(sig())}
+function edited(){return planValid()&&JSON.stringify(plan.p)!==JSON.stringify(planFrom(autoResult()).p)}
+function dropPlan(){plan=null;hist=[];sel=null}
+// 목록이 바뀌기 직전에 호출. 직접 고친 배치가 있으면 묻고, 취소하면 false
+function okToDropPlan(){if(edited()&&!confirm('직접 고친 배치가 사라집니다. 계속할까요?'))return false;dropPlan();return true}
 function computeDirect(){
   const base=autoResult();
-  if(!plan||plan.sig!==sig()){plan=planFrom(base);hist=[];sel=null}
+  if(planValid())plan.sig=sig();else{dropPlan();plan=planFrom(base)}
   const pallets=plan.p.map((cols,p)=>{
     const pc=cols.map((arr,pos)=>{const stack=[];arr.forEach(code=>{const t=stack[stack.length-1];if(t&&t.code===code)t.qty++;else stack.push({code,qty:1})});return{stack,fill:arr.length,p,pos}});
     return{p,cols:pc,total:pc.reduce((a,c)=>a+c.fill,0),seps:pc.reduce((a,c)=>a+Math.max(0,c.stack.length-1),0),mixed:pc.filter(c=>c.stack.length>1).length,h:Math.max(...pc.map(c=>c.fill))};
@@ -514,7 +540,7 @@ function computeDirect(){
     const ps=pallets.filter(p=>p.cols.some(c=>c.stack.some(x=>x.code===sk.code)));
     if(sk.qty<=CAP&&ps.length>1)warnings.push(`<strong>${sk.code}</strong> ${esc(sk.name)}: 파레트 ${ps.map(p=>p.p+1).join('·')}에 나뉘어 있습니다.`);
     ps.forEach(p=>{
-      const seq=[];p.cols.forEach(c=>c.stack.forEach(x=>seq.push(x.code)));
+      const seq=[];p.cols.forEach(c=>c.stack.forEach(x=>{if(seq[seq.length-1]!==x.code)seq.push(x.code)})); // 다음 탑으로 이어진 품목은 한 덩어리
       if(seq.filter(c=>c===sk.code).length>1)warnings.push(`<strong>${sk.code}</strong> ${esc(sk.name)}: 파레트 ${p.p+1}에서 다른 품목 사이에 끊겨 있습니다 (쌓는 도중 다른 품목이 끼어듦).`);
       const fr=p.cols.slice(0,2).some(c=>c.stack.some(x=>x.code===sk.code)),bk=p.cols.slice(2).some(c=>c.stack.some(x=>x.code===sk.code));
       if(fr&&bk)warnings.push(`<strong>${sk.code}</strong> ${esc(sk.name)}: 파레트 ${p.p+1}에서 앞면·뒷면에 걸쳐 있습니다.`);
@@ -532,12 +558,13 @@ function renderManual(){
   $('#mSwap2').textContent=swapOn?'이동·교체 끄기':'이동·교체 켜기';
   if(controls)controls.enabled=!swapOn;
   $('#view').style.cursor=swapOn?'grab':'';
-  $('#hint').textContent=swapOn?'박스를 끌어서 다른 박스 위에 놓으면 교체, 빈 칸(점선)에 놓으면 그 자리로 이동':'드래그: 회전 · 휠/핀치: 확대 · 우클릭/두 손가락: 이동';
+  $('#hint').textContent=swapOn?'박스를 끌어서 다른 박스 위에 놓으면 교체, 빈 칸(점선)에 놓으면 그 자리로 이동':'드래그: 회전 · Ctrl+휠/핀치: 확대 · 우클릭/두 손가락: 이동';
   if(!on)return;
-  $('#swapCount').textContent=hist.length?`수정 ${hist.length}회`:'자동 배치 그대로';
+  const ed=edited();
+  $('#swapCount').textContent=!ed?'자동 배치 그대로':hist.length?`수정 ${hist.length}회`:'직접 고친 배치 (저장됨)';
   $('#cursorMsg').innerHTML=!swapOn?'자동 배치 결과에서 시작합니다. 3D 화면 오른쪽 위 <b>이동·교체</b>를 켜면 화면이 고정되고, 박스를 끌어서 옮길 수 있습니다.'
     :'<b>이동·교체 켜짐</b> · 화면 고정. 박스를 끌어 <b>다른 박스</b>에 놓으면 교체, <b>빈 칸</b>에 놓으면 그 자리로 이동합니다. 놓기 전에 점선으로 위치를 보여줍니다. 뒤쪽은 <b>뒷면</b> 보기로 돌려서 작업하세요.';
-  $('#mUndo').disabled=!hist.length;$('#mReset').disabled=!hist.length;
+  $('#mUndo').disabled=!hist.length;$('#mReset').disabled=!ed;
 }
 function toggleSwap(){if(mode!=='manual')return;swapOn=!swapOn;endDrag();renderManual()}
 $('#swapBtn').addEventListener('click',toggleSwap);
@@ -588,19 +615,18 @@ function renderRows(){
       <span class="calc" id="calc-${i}">${calcText(it.qty)}</span>
       <button class="del" aria-label="${LET[i]} 삭제">×</button>`;
     row.querySelector(`#name-${i}`).addEventListener('input',e=>{items[i].name=e.target.value;schedule()});
-    row.querySelector(`#qty-${i}`).addEventListener('input',e=>{items[i].qty=Math.max(0,parseInt(e.target.value,10)||0);row.querySelector(`#calc-${i}`).textContent=calcText(items[i].qty);schedule()});
-    row.querySelector('.del').addEventListener('click',()=>{items.splice(i,1);renderRows();recompute()});
+    row.querySelector(`#qty-${i}`).addEventListener('input',e=>{const q=Math.max(0,parseInt(e.target.value,10)||0);if(q!==items[i].qty&&!okToDropPlan()){e.target.value=items[i].qty||'';return}items[i].qty=q;row.querySelector(`#calc-${i}`).textContent=calcText(items[i].qty);schedule()});
+    row.querySelector('.del').addEventListener('click',()=>{if(!okToDropPlan())return;items.splice(i,1);renderRows();recompute()});
     box.appendChild(row);
   });
   $('#addRow').disabled=items.length>=26;
 }
 function schedule(){save();clearTimeout(timer);timer=setTimeout(recompute,220)}
 $('#addRow').addEventListener('click',()=>{if(items.length>=26)return;items.push({name:'',qty:0});renderRows();save();const n=$(`#name-${items.length-1}`);n&&n.focus()});
-$('#loadSample').addEventListener('click',()=>{items=SAMPLE.map(([name,qty])=>({name,qty}));renderRows();recompute()});
 let clearArm=false;
 $('#clearAll').addEventListener('click',e=>{
   if(!clearArm){clearArm=true;e.target.textContent='한 번 더 누르면 삭제';setTimeout(()=>{clearArm=false;e.target.textContent='전체 지우기'},2500);return}
-  clearArm=false;e.target.textContent='전체 지우기';items=[];renderRows();recompute();
+  clearArm=false;e.target.textContent='전체 지우기';dropPlan();items=[];renderRows();recompute();
 });
 function parsePaste(t){
   return t.split(/\r?\n/).map(l=>l.trim()).filter(Boolean).map(l=>{
@@ -616,6 +642,7 @@ function parsePaste(t){
 $('#applyPaste').addEventListener('click',()=>{
   const r=parsePaste($('#pasteBox').value);
   if(!r.length){$('#pasteMsg').textContent='읽을 수 있는 행이 없습니다. 품목명과 수량이 한 줄에 있는지 확인하세요.';return}
+  if(!okToDropPlan())return;
   items=r.slice(0,26);renderRows();recompute();
   $('#pasteMsg').textContent=`${items.length}개 품목을 불러왔습니다.`+(r.length>26?' (26개 초과분 제외)':'');
 });
@@ -629,6 +656,7 @@ function recompute(){
   if(active!=='all'&&active>=P)active='all';
   if(focus&&!result.byCode[focus])focus=null;
   $('#count').textContent=result.skus.length?`${result.skus.length}품목 · ${result.total}박스`:'';
+  $('#copyBtn').disabled=!P;
   renderManual();renderStats();renderWarn();renderTabs();renderLegend();renderSheet();build3d();
 }
 function renderStats(){
@@ -918,6 +946,8 @@ function init3d(){
   cv.addEventListener('pointerup',finish);
   cv.addEventListener('pointercancel',()=>endDrag());
   applyTheme();
+  // 그냥 휠은 페이지 스크롤, Ctrl+휠(노트북 핀치)만 확대
+  wrap.addEventListener('wheel',e=>{if(!e.ctrlKey)e.stopPropagation()},{capture:true,passive:true});
   const ro=new ResizeObserver(resize);ro.observe(wrap);resize();
   (function loop(){requestAnimationFrame(loop);controls.update();renderer.render(scene,camera)})();
 }
@@ -1009,7 +1039,7 @@ function build3d(){
   });
   nBoxes=seq;stopPlay();layer=nBoxes;const sl=$('#layer');sl.max=String(nBoxes);sl.value=String(layer);
   applyLayer();applyFocus();markSel();
-  const vk=active+'|'+n;if(vk!==lastViewKey){lastViewKey=vk;setView(view,true)}
+  const vk=[active,n,viewLevels()].join('|');if(vk!==lastViewKey){lastViewKey=vk;setView(view,true)}
 }
 function showTarget(obj,info){
   if(tgMesh&&tgMesh.parent)tgMesh.parent.remove(tgMesh);tgMesh=null;
@@ -1046,13 +1076,28 @@ function applyFocus(){
   });
 }
 const VIEWS={back:[0,0.25,-1],iso:[1,0.78,1.25],front:[0,0.25,1],side:[1,0.25,0],top:[0,1,0.0001]};
+// 화면에 담을 층수. 직접 배치에서는 7층까지 올릴 수 있으므로 항상 7층 기준 (옮길 때마다 화면이 바뀌지 않게)
+function viewLevels(){return mode==='manual'?MAXL:Math.max(1,...viewPallets().map(p=>p.h))}
+// 파레트 전체(바닥 '앞면' 표시 포함)가 화면 안에 들어오는 가장 가까운 거리
+function fitDistance(dir,cy,hx,H){
+  camera.position.copy(dir);camera.lookAt(0,0,0);camera.updateMatrixWorld();
+  const R=new THREE.Vector3(),U=new THREE.Vector3(),B=new THREE.Vector3();camera.matrixWorld.extractBasis(R,U,B);
+  const tv=Math.tan(camera.fov*Math.PI/360)*0.94,th=tv*camera.aspect;let r=4;
+  [-hx,hx].forEach(x=>[0,H].forEach(y=>[-1,1.6].forEach(z=>{const c=new THREE.Vector3(x,y-cy,z);
+    r=Math.max(r,c.dot(dir)+Math.max(Math.abs(c.dot(R))/th,Math.abs(c.dot(U))/tv))})));
+  return r;
+}
+function zoom(k){if(!glOK)return;const o=camera.position.clone().sub(controls.target);o.setLength(Math.min(controls.maxDistance,Math.max(controls.minDistance,o.length()*k)));camera.position.copy(controls.target).add(o)}
+$('#zoomIn').addEventListener('click',()=>zoom(0.8));
+$('#zoomOut').addEventListener('click',()=>zoom(1.25));
 function setView(v,keep){
   if(!glOK)return;view=v;
   document.querySelectorAll('[data-view]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.view===v)));
   const n=Math.max(1,viewPallets().length),span=n*2+(n-1)*0.9;
-  const r=Math.max(7.2,span*1.45);const d=VIEWS[v],L=Math.hypot(d[0],d[1],d[2]);
-  controls.target.set(0,v==='top'?0:1.45,0);
-  camera.position.set(d[0]/L*r,(v==='top'?0:1.45)+d[1]/L*r,d[2]/L*r);
+  const H=PH+viewLevels()*(BH+SEP),cy=H/2,dir=new THREE.Vector3(...VIEWS[v]).normalize(),r=fitDistance(dir,cy,span/2,H);
+  controls.maxDistance=Math.max(60,r*1.5);
+  controls.target.set(0,cy,0);
+  camera.position.copy(dir).multiplyScalar(r);camera.position.y+=cy;
   controls.update();
 }
 document.querySelectorAll('[data-view]').forEach(b=>b.addEventListener('click',()=>setView(b.dataset.view)));
